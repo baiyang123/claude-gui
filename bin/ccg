@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# ccg —— 在任意目录唤起 claude-gui（Linux / macOS 版）
+#
+#   ccg            用当前目录
+#   ccg ~/proj     指定目录
+#   ccg --bg       只确保服务在跑，不开窗口
+exec node "$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)/../cli.mjs" "$@"

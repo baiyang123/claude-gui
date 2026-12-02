@@ -1,0 +1,10 @@
+{
+  "name": "claude-gui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "多引擎终端：Claude Code + Codex 本地桌面端（零依赖）",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

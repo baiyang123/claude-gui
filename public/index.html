@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>多引擎终端</title>
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem("theme") || "dark";
+      var sys = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.dataset.theme = t === "system" ? sys : t;
+    } catch (e) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  })();
+</script>
+<link rel="stylesheet" href="/style.css" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icon-192.png" />
+<meta name="theme-color" content="#1a1b1e" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">✦</div>
+      <div>
+        <div class="brand-name">多引擎终端</div>
+        <div class="brand-sub">Claude · Codex 本地桌面端</div>
+      </div>
+      <button id="btn-sidebar-close" class="ghost sidebar-close" title="收起">✕</button>
+    </div>
+
+    <button id="btn-new" class="new-chat">＋ 新建会话</button>
+
+    <div class="side-tabs">
+      <button data-tab="sessions" class="active">会话</button>
+      <button data-tab="files">文件</button>
+    </div>
+
+    <div id="session-panel" class="side-panel">
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="搜索标题…（回车全文检索）" autocomplete="off" />
+      </div>
+      <div id="session-list" class="session-list"></div>
+    </div>
+
+    <div id="file-panel" class="side-panel hidden">
+      <div class="tree-head">
+        <span id="tree-root" class="tree-root">（未设置工作目录）</span>
+        <button id="tree-refresh" class="ghost" title="刷新">↻</button>
+      </div>
+      <div id="tree" class="tree"></div>
+      <div class="tree-tip">单击插入 <code>@路径</code> · 双击预览</div>
+    </div>
+
+    <div class="sidebar-foot">
+      <button id="btn-refresh" class="ghost" title="重新扫描会话">↻ 刷新</button>
+      <button id="btn-trash" class="ghost" title="归档：收起来的会话，随时能恢复">📦 归档</button>
+      <a id="health" class="health" target="_blank" rel="noreferrer">●</a>
+    </div>
+  </aside>
+
+  <div id="scrim" class="scrim"></div>
+
+  <div id="splitter" class="splitter" title="拖动调整侧栏宽度（双击复位）"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button id="btn-menu" class="ghost menu-btn" title="会话 / 文件">☰</button>
+      <div class="path-wrap">
+        <span class="path-label">工作目录</span>
+        <input id="cwd" list="cwd-list" spellcheck="false" placeholder="D:\zs\oa" />
+        <button id="btn-pick" class="ghost" title="浏览选择文件夹">📁</button>
+        <datalist id="cwd-list"></datalist>
+      </div>
+      <div class="controls">
+        <button id="btn-handoff" class="ghost" title="生成接手简报放到输入框（不换会话、不换引擎，粘到哪自己决定）">⇄</button>
+        <div id="mp-slot" class="mp-slot">
+          <select id="model" title="模型">
+          <option value="zs/deepseek">zs/deepseek</option>
+          <option value="zs/glm">zs/glm</option>
+          <option value="zs/kimi">zs/kimi</option>
+          <option value="zs/Qwen3.6-35B-A3B-AWQ">zs/Qwen3.6-35B-A3B-AWQ</option>
+        </select>
+        <select id="perm" title="权限档">
+          <option value="auto">auto</option>
+          <option value="acceptEdits">acceptEdits</option>
+          <option value="manual">manual</option>
+          <option value="plan">plan</option>
+          <option value="bypassPermissions">bypass</option>
+        </select>
+        </div>
+        <button id="btn-git" class="ghost" title="git 状态">⎇ git</button>
+        <button id="btn-more" class="ghost more-btn" title="更多工具（改动 / 分叉 / 目标 / 用量 / 备份…）">⋯ 更多</button>
+        <button id="btn-install" class="ghost hidden" title="安装成独立窗口应用">⤓ 安装</button>
+        <div id="toolmenu" class="toolmenu hidden">
+          <div class="tool-group" id="mp-group">
+            <div class="tool-group-title">模型 / 权限</div>
+          </div>
+          <div class="tool-group">
+            <div class="tool-group-title">会话</div>
+            <button id="btn-changes" class="tool-item"><span class="tool-ico">🧾</span><b>改动</b><span class="tool-hint">本会话改过的文件与 diff</span></button>
+            <button id="btn-fork" class="tool-item"><span class="tool-ico">⑂</span><b>分叉</b><span class="tool-hint">从这条消息另开一条线</span></button>
+            <button id="btn-memory" class="tool-item"><span class="tool-ico">📝</span><b>记忆</b><span class="tool-hint">编辑项目 CLAUDE.md</span></button>
+            <button id="btn-export" class="tool-item"><span class="tool-ico">⤒</span><b>导出</b><span class="tool-hint">导出成 Markdown</span></button>
+          </div>
+          <div class="tool-group">
+            <div class="tool-group-title">自动化</div>
+            <button id="btn-goal" class="tool-item"><span class="tool-ico">🎯</span><b>目标模式</b><span class="tool-hint">给个目标，自动推进到完成</span></button>
+            <button id="btn-batch" class="tool-item"><span class="tool-ico">⇉</span><b>批量排队</b><span class="tool-hint">一次贴多个问题顺序跑</span></button>
+          </div>
+          <div class="tool-group">
+            <div class="tool-group-title">数据</div>
+            <button id="btn-usage" class="tool-item"><span class="tool-ico">📊</span><b>用量</b><span class="tool-hint">花销与 token 统计</span></button>
+            <button id="btn-backup" class="tool-item"><span class="tool-ico">💾</span><b>备份</b><span class="tool-hint">备份 / 还原 ~/.claude</span></button>
+            <button id="btn-lan" class="tool-item"><span class="tool-ico">📱</span><b>手机</b><span class="tool-hint">局域网看进度</span></button>
+            <button id="btn-theme" class="tool-item"><span class="tool-ico">☾</span><b id="theme-label">主题</b><span class="tool-hint">深色 / 浅色 / 跟随系统</span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div id="tabbar" class="tabbar hidden"></div>
+
+    <div id="statusbar" class="statusbar">
+      <span id="status-text">就绪</span>
+      <div id="ctx" class="ctx hidden" title="当前会话上下文占用">
+        <div class="ctx-bar"><i id="ctx-fill"></i></div>
+        <span id="ctx-text">—</span>
+        <button id="btn-compact" class="ghost" title="发送 /compact 压缩上下文">压缩</button>
+      <button id="btn-auto" class="ghost auto-btn" title="上下文到 80% 时自动压缩">自动压缩</button>
+      </div>
+      <button id="btn-collapse" class="ghost auto-btn" title="长回复默认收起">折叠</button>
+      <button id="btn-goal-chip" class="ghost goal-chip hidden" title="目标模式进度，点击查看"></button>
+      <span id="cost" class="cost hidden"></span>
+      <button id="fs-down" class="ghost fs-btn" title="字号变小">A−</button>
+      <button id="fs-up" class="ghost fs-btn" title="字号变大">A+</button>
+      <span class="spacer"></span>
+      <span id="usage" class="usage"></span>
+      <button id="btn-outline" class="ghost" title="消息大纲（跳到某个问题）">☰ 大纲</button>
+      <button id="btn-stop" class="danger hidden">■ 中断</button>
+    </div>
+
+    <div class="msg-wrap">
+      <div id="findbar" class="findbar hidden">
+        <input id="find-input" placeholder="在会话中查找…" autocomplete="off" />
+        <span id="find-count" class="find-count">0/0</span>
+        <button id="find-prev" class="ghost" title="上一个 (Shift+Enter)">↑</button>
+        <button id="find-next" class="ghost" title="下一个 (Enter)">↓</button>
+        <button id="find-close" class="ghost" title="关闭 (Esc)">✕</button>
+      </div>
+
+      <section id="messages" class="messages">
+        <div class="empty">
+          <h1>开始对话</h1>
+          <p>左侧选一个历史会话继续，或直接输入第一条消息开新会话。</p>
+          <p class="dim">Claude 与 Codex 共用这个界面：会话各存各的，随时互切、互不覆盖。</p>
+          <p class="dim">快捷键：<code>Ctrl+K</code> 搜索 · <code>Ctrl+N</code> 新建 · <code>Ctrl+F</code> 会话内查找 · <code>Ctrl+/</code> 命令 · <code>Ctrl+End</code> 跳到底部 · <code>Esc</code> 中断</p>
+        </div>
+      </section>
+      <button id="jump-bottom" class="jump-bottom hidden" title="跳到最新一条（Ctrl/⌘ + End）">↓</button>
+
+      <div id="plancard" class="plancard hidden"></div>
+      <aside id="outline" class="outline hidden">
+        <div class="outline-head">消息大纲 <span id="outline-count" class="dim"></span></div>
+        <div id="outline-list" class="outline-list"></div>
+      </aside>
+    </div>
+
+    <footer class="composer">
+      <div id="slashmenu" class="slashmenu hidden"></div>
+      <div id="queue" class="queue hidden"></div>
+      <div id="attachments" class="attachments hidden"></div>
+
+      <div id="eng-pick" class="eng-pick hidden">
+        <span class="eng-pick-label">新会话用：</span>
+        <button data-e="claude" class="on" title="用 Claude Code 执行这个新会话">Claude</button>
+        <button data-e="codex" title="用 Codex 执行这个新会话">Codex</button>
+        <span class="eng-pick-hint">只在新建会话时选；打开旧会话自动跟随它原来的 CLI</span>
+      </div>
+
+      <div id="goalstrip" class="goalstrip hidden">
+        <span class="goalstrip-text" id="goalstrip-text">🎯 目标讨论中</span>
+        <button id="goalstrip-go" class="chip on" title="就按现在说定的开始一轮轮推进">开始推进</button>
+        <button id="goalstrip-break" class="chip hidden" title="打断当前这一轮，立刻按输入框里的内容重开">⚡ 打断</button>
+        <button id="goalstrip-cancel" class="chip" title="退出目标模式">取消</button>
+      </div>
+
+      <div class="composer-row">
+        <button id="btn-attach" class="attach" title="上传文件（Ctrl/⌘ + U）：图片作为图片发送，文本文件把内容读进来" aria-label="上传文件">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21.4 11.05 12.3 20.2a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.85 1.85 0 0 1-2.6-2.6l7.8-7.8" />
+          </svg>
+        </button>
+        <textarea id="input" rows="1" placeholder="输入消息… 输入 /goal 进入目标模式"></textarea>
+        <button id="btn-send" class="send" title="发送">➤</button>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<div id="drawer" class="drawer hidden">
+  <div id="drawer-resize" class="drawer-resize" title="拖动调整宽度（双击还原）"></div>
+  <div class="drawer-head">
+    <div>
+      <div id="drawer-title" class="drawer-title"></div>
+      <div id="drawer-sub" class="drawer-sub"></div>
+    </div>
+    <div class="drawer-actions">
+      <button id="drawer-save" class="primary hidden">保存</button>
+      <button id="drawer-close" class="ghost">关闭</button>
+    </div>
+  </div>
+  <div id="drawer-body" class="drawer-body"></div>
+</div>
+
+<div id="palette" class="palette hidden">
+  <div class="palette-box">
+    <input id="palette-input" placeholder="输入命令，Enter 执行，Esc 关闭…" autocomplete="off" />
+    <div id="palette-list" class="palette-list"></div>
+  </div>
+</div>
+
+<div id="editmodal" class="palette hidden">
+  <div class="palette-box edit-box">
+    <div class="edit-title">编辑后重发</div>
+    <div class="edit-note">会从这条消息**之前**分叉出一个新会话，原会话保持不变。</div>
+    <textarea id="edit-text" rows="6" placeholder="改完点「分叉并重发」"></textarea>
+    <div class="edit-actions">
+      <button id="edit-cancel" class="ghost">取消</button>
+      <button id="edit-ok" class="primary">分叉并重发</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
+
+
